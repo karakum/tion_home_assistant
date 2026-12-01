@@ -25,6 +25,7 @@ from tion import (
 )
 
 from . import DOMAIN
+from .utils import as_float
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
@@ -86,7 +87,7 @@ class TionClimate(ClimateEntity):
             else:
                 return HVACMode.OFF
         else:
-            return STATE_UNKNOWN
+            return None
 
     @property
     def hvac_modes(self):
@@ -99,12 +100,12 @@ class TionClimate(ClimateEntity):
     @property
     def current_temperature(self):
         """Return the current temperature."""
-        return self._breezer.t_out if self._breezer.valid else STATE_UNKNOWN
+        return as_float(self._breezer.t_out) if self._breezer.valid else None
 
     @property
     def target_temperature(self):
         """Return the temperature we try to reach."""
-        return self._breezer.t_set if self._breezer.valid else STATE_UNKNOWN
+        return as_float(self._breezer.t_set) if self._breezer.valid else None
 
     @property
     def target_temperature_step(self):
@@ -119,7 +120,8 @@ class TionClimate(ClimateEntity):
         elif not self._breezer.is_on:
             return FAN_OFF
         else:
-            return str(int(self._breezer.speed))
+            speed = as_float(self._breezer.speed)
+            return str(int(speed)) if speed is not None else None
 
     @property
     def fan_modes(self):
@@ -227,42 +229,44 @@ class TionClimate(ClimateEntity):
     @property
     def target_co2(self) -> str:
         """Return the current mode"""
-        return self._zone.target_co2 if self._zone.valid else STATE_UNKNOWN
+        return as_float(self._zone.target_co2) if self._zone.valid else None
 
     @property
     def min_temp(self):
         """Return the minimum temperature."""
-        return self._breezer.t_min if self._breezer.valid else STATE_UNKNOWN
+        value = as_float(self._breezer.t_min) if self._breezer.valid else None
+        return value if value is not None else super().min_temp
 
     @property
     def max_temp(self):
         """Return the maximum temperature."""
-        return self._breezer.t_max if self._breezer.valid else STATE_UNKNOWN
+        value = as_float(self._breezer.t_max) if self._breezer.valid else None
+        return value if value is not None else super().max_temp
 
     @property
     def speed(self) -> str:
         """Return the current speed."""
-        return self._breezer.speed if self._breezer.valid else STATE_UNKNOWN
+        return as_float(self._breezer.speed) if self._breezer.valid else None
 
     @property
     def speed_min_set(self) -> str:
         """Return the minimum speed for auto mode"""
-        return self._breezer.speed_min_set if self._breezer.valid else STATE_UNKNOWN
+        return as_float(self._breezer.speed_min_set) if self._breezer.valid else None
 
     @property
     def speed_max_set(self) -> str:
         """Return the maximum speed for auto mode"""
-        return self._breezer.speed_max_set if self._breezer.valid else STATE_UNKNOWN
+        return as_float(self._breezer.speed_max_set) if self._breezer.valid else None
 
     @property
     def filter_need_replace(self) -> str:
         """Return filter_need_replace input_boolean"""
-        return self._breezer.filter_need_replace if self._breezer.valid else STATE_UNKNOWN
+        return self._breezer.filter_need_replace if self._breezer.valid else None
 
     @property
     def t_in(self) -> str:
         """Return filter_need_replace input_boolean"""
-        return self._breezer.t_in if self._breezer.valid else STATE_UNKNOWN
+        return as_float(self._breezer.t_in) if self._breezer.valid else None
 
     @property
     def gate(self) -> str:

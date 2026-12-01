@@ -9,9 +9,10 @@ from homeassistant.components.sensor import (
     SensorStateClass,
     SensorEntity,
 )
-from homeassistant.const import UnitOfTemperature, STATE_UNKNOWN
+from homeassistant.const import UnitOfTemperature
 
 from .const import DOMAIN
+from .utils import as_float
 from tion import Breezer, MagicAir
 
 _LOGGER = logging.getLogger(__name__)
@@ -110,7 +111,8 @@ class TionSensor(SensorEntity):
     @property
     def native_value(self):
         """Return the state of the sensor."""
-        state = STATE_UNKNOWN
+        if not self._device.valid:
+            return None
         if self._sensor_type == CO2_SENSOR:
             state = self._device.co2
         elif self._sensor_type == TEMP_SENSOR:
@@ -123,7 +125,16 @@ class TionSensor(SensorEntity):
             state = self._device.t_out
         elif self._sensor_type == SPEED_SENSOR:
             state = self._device.speed
-        return state if self._device.valid else STATE_UNKNOWN
+        else:
+            state = None
+        # The API may return "unknown"/"NaN" for sensors which have not
+        # reported yet. Numeric entities must get a number or None.
+        return as_float(state)
+
+    @property
+    def available(self) -> bool:
+        """Return True if the device data is valid."""
+        return self._device.valid
 
     def update(self):
         """Fetch new state data for the sensor.

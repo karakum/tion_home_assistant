@@ -40,7 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                                             )
 
     assert api.authorization, "Couldn't get authorisation data!"
-    _LOGGER.info(f"Api initialized with authorization {api.authorization}")
+    _LOGGER.info("Tion API initialized")
 
     hass.data[DOMAIN][entry.entry_id] = {
         "api": api,
@@ -98,7 +98,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
 
     # Forward to sensor platform
-    await hass.async_create_task(hass.config_entries.async_forward_entry_setups(entry, PLATFORMS))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     return True
 

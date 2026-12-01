@@ -9,6 +9,7 @@ from homeassistant.components.binary_sensor import (
 )
 
 from .const import DOMAIN
+from .utils import as_float
 from tion import Breezer, MagicAir
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,4 +66,10 @@ class TionBinarySensor(BinarySensorEntity):
         This is the only method that should fetch new data for Home Assistant.
         """
         self._device.load()
-        self._attr_is_on = self._device.speed > 0
+        speed = as_float(self._device.speed)
+        self._attr_is_on = speed is not None and speed > 0
+
+    @property
+    def available(self) -> bool:
+        """Return True if the device data is valid."""
+        return self._device.valid
