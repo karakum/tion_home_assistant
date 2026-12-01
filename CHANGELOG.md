@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.06] - 2026-12-02
+### Fixed
+- Числовые сущности (сенсоры, number, climate) не падают на значениях `unknown`/`NaN` от API
+- `binary_sensor` корректно обрабатывает отсутствующее значение скорости
+- Убрана запись токена авторизации в лог
+
+### Changed
+- Обновлена библиотека `tion` до 1.31
+
 ## [2.00] - 2024-02-16
 - интеграция переписана для конфигурирования в UI
 
