@@ -9,7 +9,10 @@ from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
 from . import DOMAIN, ZonePresetWrapper
+from .coordinator import TionDataUpdateCoordinator
 from .utils import as_float
 
 CO2_NUMBER = {
@@ -60,31 +63,33 @@ T_SET_NUMBER = {
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     entities = []
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     zone_presets = hass.data[DOMAIN][entry.entry_id]["presets"]
     zone_preset: ZonePresetWrapper
     for guid in zone_presets:
         zone_preset = zone_presets[guid]
         if zone_preset.valid:
-            entities.append(TionPresetNumber(zone_preset, CO2_NUMBER))
-            entities.append(TionPresetNumber(zone_preset, SPEED_NUMBER))
-            entities.append(TionPresetNumber(zone_preset, SPEED_MIN_SET_NUMBER))
-            entities.append(TionPresetNumber(zone_preset, SPEED_MAX_SET_NUMBER))
-            entities.append(TionPresetNumber(zone_preset, T_SET_NUMBER))
+            entities.append(TionPresetNumber(coordinator, zone_preset, CO2_NUMBER))
+            entities.append(TionPresetNumber(coordinator, zone_preset, SPEED_NUMBER))
+            entities.append(TionPresetNumber(coordinator, zone_preset, SPEED_MIN_SET_NUMBER))
+            entities.append(TionPresetNumber(coordinator, zone_preset, SPEED_MAX_SET_NUMBER))
+            entities.append(TionPresetNumber(coordinator, zone_preset, T_SET_NUMBER))
         else:
             _LOGGER.info(f"Skipped preset {zone_preset}, because of 'valid' property")
 
-    async_add_entities(entities, update_before_add=True)
+    async_add_entities(entities)
 
     return True
 
 
-class TionPresetNumber(NumberEntity):
+class TionPresetNumber(CoordinatorEntity[TionDataUpdateCoordinator], NumberEntity):
     """Tion schedule preset"""
 
     _attr_has_entity_name = False
 
-    def __init__(self, preset: ZonePresetWrapper, number_type):
+    def __init__(self, coordinator: TionDataUpdateCoordinator, preset: ZonePresetWrapper, number_type):
         """Init climate device."""
+        super().__init__(coordinator)
         self._preset: ZonePresetWrapper = preset
         self._number_type = number_type
         if number_type.get("device_class", None) is not None:
@@ -121,30 +126,29 @@ class TionPresetNumber(NumberEntity):
         """Return the name of the sensor."""
         return f"tion_preset_{self._preset.room}_{self._preset.index}_{self._number_type['name']}"
 
-    def update(self):
-        """Fetch new state data for the breezer.
-        This is the only method that should fetch new data for Home Assistant.
-        """
-        self._preset.load()
-        self._attr_native_value = None
+    @property
+    def native_value(self) -> float | None:
+        """Return the current value."""
+        if not self._preset.valid:
+            return None
         if self._number_type == CO2_NUMBER:
-            self._attr_native_value = as_float(self._preset.co2)
-        elif self._number_type == SPEED_NUMBER:
-            self._attr_native_value = as_float(self._preset.speed)
-        elif self._number_type == SPEED_MIN_SET_NUMBER:
-            self._attr_native_value = as_float(self._preset.speed_min_set)
-        elif self._number_type == SPEED_MAX_SET_NUMBER:
-            self._attr_native_value = as_float(self._preset.speed_max_set)
-        elif self._number_type == T_SET_NUMBER:
-            self._attr_native_value = as_float(self._preset.t_set)
+            return as_float(self._preset.co2)
+        if self._number_type == SPEED_NUMBER:
+            return as_float(self._preset.speed)
+        if self._number_type == SPEED_MIN_SET_NUMBER:
+            return as_float(self._preset.speed_min_set)
+        if self._number_type == SPEED_MAX_SET_NUMBER:
+            return as_float(self._preset.speed_max_set)
+        if self._number_type == T_SET_NUMBER:
+            return as_float(self._preset.t_set)
+        return None
 
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
-        return self._preset.valid
+        return super().available and self._preset.valid
 
     def set_native_value(self, value: float) -> None:
-        self._attr_native_value = value
         if self._number_type == CO2_NUMBER:
             self._preset.co2 = value
         elif self._number_type == SPEED_NUMBER:
@@ -156,3 +160,7 @@ class TionPresetNumber(NumberEntity):
         elif self._number_type == T_SET_NUMBER:
             self._preset.t_set = value
         self._preset.send()
+
+    async def async_set_native_value(self, value: float) -> None:
+        await super().async_set_native_value(value)
+        self.async_write_ha_state()

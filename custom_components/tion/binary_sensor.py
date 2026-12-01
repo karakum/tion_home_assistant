@@ -8,7 +8,10 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass
 )
 
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
 from .const import DOMAIN
+from .coordinator import TionDataUpdateCoordinator
 from .utils import as_float
 from tion import Breezer, MagicAir
 
@@ -23,23 +26,25 @@ POWER_BINARY_SENSOR = {
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     entities = []
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     devices = hass.data[DOMAIN][entry.entry_id]["devices"]
     for guid in devices:
         device = devices[guid]
         if device.valid:
             if type(device) == Breezer:
-                entities.append(TionBinarySensor(device, POWER_BINARY_SENSOR))
+                entities.append(TionBinarySensor(coordinator, device, POWER_BINARY_SENSOR))
         else:
             _LOGGER.info(f"Skipped device {device}, because of 'valid' property")
 
-    async_add_entities(entities, update_before_add=True)
+    async_add_entities(entities)
     return True
 
 
-class TionBinarySensor(BinarySensorEntity):
+class TionBinarySensor(CoordinatorEntity[TionDataUpdateCoordinator], BinarySensorEntity):
     """Representation of a Sensor."""
 
-    def __init__(self, device: MagicAir | Breezer, sensor_type):
+    def __init__(self, coordinator: TionDataUpdateCoordinator, device: MagicAir | Breezer, sensor_type):
+        super().__init__(coordinator)
         self._device = device
         self._sensor_type = sensor_type
         if sensor_type.get('device_class', None) is not None:
@@ -61,15 +66,13 @@ class TionBinarySensor(BinarySensorEntity):
         """Return the name of the sensor."""
         return f"{self._device.name} {self._sensor_type['name']}"
 
-    def update(self):
-        """Fetch new state data for the sensor.
-        This is the only method that should fetch new data for Home Assistant.
-        """
-        self._device.load()
+    @property
+    def is_on(self) -> bool | None:
+        """Return True if the breezer is running."""
         speed = as_float(self._device.speed)
-        self._attr_is_on = speed is not None and speed > 0
+        return speed > 0 if speed is not None else None
 
     @property
     def available(self) -> bool:
         """Return True if the device data is valid."""
-        return self._device.valid
+        return super().available and self._device.valid

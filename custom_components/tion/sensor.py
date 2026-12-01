@@ -11,7 +11,10 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import UnitOfTemperature
 
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
 from .const import DOMAIN
+from .coordinator import TionDataUpdateCoordinator
 from .utils import as_float
 from tion import Breezer, MagicAir
 
@@ -58,29 +61,31 @@ SPEED_SENSOR = {
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     entities = []
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     devices = hass.data[DOMAIN][entry.entry_id]["devices"]
     for guid in devices:
         device = devices[guid]
         if device.valid:
             if type(device) == MagicAir:
-                entities.append(TionSensor(device, CO2_SENSOR))
-                entities.append(TionSensor(device, TEMP_SENSOR))
-                entities.append(TionSensor(device, HUM_SENSOR))
+                entities.append(TionSensor(coordinator, device, CO2_SENSOR))
+                entities.append(TionSensor(coordinator, device, TEMP_SENSOR))
+                entities.append(TionSensor(coordinator, device, HUM_SENSOR))
             elif type(device) == Breezer:
-                entities.append(TionSensor(device, TEMP_IN_SENSOR))
-                entities.append(TionSensor(device, TEMP_OUT_SENSOR))
-                entities.append(TionSensor(device, SPEED_SENSOR))
+                entities.append(TionSensor(coordinator, device, TEMP_IN_SENSOR))
+                entities.append(TionSensor(coordinator, device, TEMP_OUT_SENSOR))
+                entities.append(TionSensor(coordinator, device, SPEED_SENSOR))
         else:
             _LOGGER.info(f"Skipped device {device}, because of 'valid' property")
 
-    async_add_entities(entities, update_before_add=True)
+    async_add_entities(entities)
     return True
 
 
-class TionSensor(SensorEntity):
+class TionSensor(CoordinatorEntity[TionDataUpdateCoordinator], SensorEntity):
     """Representation of a Sensor."""
 
-    def __init__(self, device: MagicAir | Breezer, sensor_type):
+    def __init__(self, coordinator: TionDataUpdateCoordinator, device: MagicAir | Breezer, sensor_type):
+        super().__init__(coordinator)
         self._device = device
         self._sensor_type = sensor_type
         if sensor_type.get(STATE_CLASS, None) is not None:
@@ -134,10 +139,4 @@ class TionSensor(SensorEntity):
     @property
     def available(self) -> bool:
         """Return True if the device data is valid."""
-        return self._device.valid
-
-    def update(self):
-        """Fetch new state data for the sensor.
-        This is the only method that should fetch new data for Home Assistant.
-        """
-        self._device.load()
+        return super().available and self._device.valid

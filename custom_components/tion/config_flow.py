@@ -1,16 +1,13 @@
 import hashlib
 from typing import Any
 
-import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD, CONF_SCAN_INTERVAL, CONF_FILE_PATH
 from homeassistant.data_entry_flow import FlowResult
 from tion import TionApi
 
-from .const import DOMAIN
-
-DEFAULT_SCAN_INTERVAL = 60
+from .const import DOMAIN, DEFAULT_SCAN_INTERVAL
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):

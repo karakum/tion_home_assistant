@@ -24,32 +24,37 @@ from tion import (
     Zone,
 )
 
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
 from . import DOMAIN
+from .coordinator import TionDataUpdateCoordinator
 from .utils import as_float
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> bool:
     entities = []
+    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     devices = hass.data[DOMAIN][entry.entry_id]["devices"]
     for guid in devices:
         device = devices[guid]
         if device.valid:
             if type(device) == Breezer:
-                entities.append(TionClimate(device))
+                entities.append(TionClimate(coordinator, device))
 
         else:
             _LOGGER.info(f"Skipped device {device}, because of 'valid' property")
 
-    async_add_entities(entities, update_before_add=True)
+    async_add_entities(entities)
 
     return True
 
 
-class TionClimate(ClimateEntity):
+class TionClimate(CoordinatorEntity[TionDataUpdateCoordinator], ClimateEntity):
     """Tion climate devices,include air conditioner,heater."""
 
-    def __init__(self, breezer: Breezer):
+    def __init__(self, coordinator: TionDataUpdateCoordinator, breezer: Breezer):
         """Init climate device."""
+        super().__init__(coordinator)
         self._breezer: Breezer = breezer
         self._zone: Zone = breezer.zone
         self._attr_temperature_unit = UnitOfTemperature.CELSIUS
@@ -129,7 +134,7 @@ class TionClimate(ClimateEntity):
         _fan_modes = [FAN_OFF, FAN_AUTO]
         try:
             _fan_modes.extend(range(0, int(self._breezer.speed_limit) + 1))
-        except Exception as e:
+        except Exception:
             _fan_modes.extend(range(0, 7))
             _LOGGER.info(f"breezer.speed_limit is \"{self._breezer.speed_limit}\", fan_modes set to 0-6")
         return [str(m) for m in _fan_modes]
@@ -205,12 +210,25 @@ class TionClimate(ClimateEntity):
             self._breezer.heater_enabled = False
             self._breezer.send()
 
-    def update(self):
-        """Fetch new state data for the breezer.
-        This is the only method that should fetch new data for Home Assistant.
-        """
-        self._zone.load()
-        self._breezer.load()
+    async def async_set_temperature(self, **kwargs) -> None:
+        await super().async_set_temperature(**kwargs)
+        self.async_write_ha_state()
+
+    async def async_set_fan_mode(self, fan_mode) -> None:
+        await super().async_set_fan_mode(fan_mode)
+        self.async_write_ha_state()
+
+    async def async_set_hvac_mode(self, hvac_mode) -> None:
+        await super().async_set_hvac_mode(hvac_mode)
+        self.async_write_ha_state()
+
+    async def async_turn_on(self) -> None:
+        await super().async_turn_on()
+        self.async_write_ha_state()
+
+    async def async_turn_off(self) -> None:
+        await super().async_turn_off()
+        self.async_write_ha_state()
 
     def turn_off(self) -> None:
         self.set_hvac_mode(HVACMode.OFF)
@@ -297,4 +315,4 @@ class TionClimate(ClimateEntity):
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
-        return self._breezer.valid and self._zone.valid
+        return super().available and self._breezer.valid and self._zone.valid
