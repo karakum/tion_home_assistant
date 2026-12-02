@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.09] - 2026-12-02
+### Fixed
+- После изменения пресета в UI больше не отображаются старые значения из кэша: кэш пресетов сбрасывается после отправки и принудительно обновляется координатором
+- Обновлена библиотека `tion` до 1.33
+
 ## [2.08] - 2026-12-02
 ### Fixed
 - Climate переведён на native-API температур (`native_temperature_unit`, `native_current_temperature`, `native_target_temperature`) — убраны deprecation-предупреждения Home Assistant (свойства перестанут работать в 2027.11)
