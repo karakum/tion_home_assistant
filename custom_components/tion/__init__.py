@@ -138,7 +138,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 class ZonePresetWrapper(ZonePreset):
     _delay_save: bool = False
-    _delay_load: bool = False
     _t: Timer = None
     _on_updated = None
 
@@ -163,20 +162,17 @@ class ZonePresetWrapper(ZonePreset):
 
     def load(self, preset_data: TionZonesPresets = None, zone_data: TionZones = None, force=False):
         if self._delay_save:
-            self._delay_load = True
+            # Keep the value currently being edited until it is sent.
             return self.valid
 
-        res = super().load(preset_data, zone_data, force)
-
-        self._delay_load = False
-
-        return res
+        return super().load(preset_data, zone_data, force)
 
     def send_internal(self) -> bool:
         res = super().send()
         self._delay_save = False
-        if self._delay_load:
-            self.load(None, None, True)
+        # Do not reload the preset from the API here: the sent values are
+        # already written to the library cache. The coordinator refresh below
+        # will pick them up without racing the server-side update.
         if self._on_updated is not None:
             try:
                 self._on_updated()
