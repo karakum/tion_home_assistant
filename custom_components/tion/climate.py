@@ -57,7 +57,7 @@ class TionClimate(CoordinatorEntity[TionDataUpdateCoordinator], ClimateEntity):
         super().__init__(coordinator)
         self._breezer: Breezer = breezer
         self._zone: Zone = breezer.zone
-        self._attr_temperature_unit = UnitOfTemperature.CELSIUS
+        self._attr_native_temperature_unit = UnitOfTemperature.CELSIUS
         self._enable_turn_on_off_backwards_compatibility = False
         self._attr_supported_features = \
             ClimateEntityFeature.FAN_MODE | ClimateEntityFeature.TURN_OFF | ClimateEntityFeature.TURN_ON
@@ -103,12 +103,12 @@ class TionClimate(CoordinatorEntity[TionDataUpdateCoordinator], ClimateEntity):
         return _operations
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         """Return the current temperature."""
         return as_float(self._breezer.t_out) if self._breezer.valid else None
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         """Return the temperature we try to reach."""
         return as_float(self._breezer.t_set) if self._breezer.valid else None
 
